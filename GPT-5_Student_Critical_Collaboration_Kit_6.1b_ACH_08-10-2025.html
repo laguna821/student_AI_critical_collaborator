@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>학생 비판적 협업 연습 키트 — v6.1 (Gemini 2.5 + 강한 피드백)</title>
+  <meta name="color-scheme" content="light dark" />
+  <style>
+    :root{
+      --bg: #ffffff; --fg: #111114; --muted: #6b7280; --border: #e5e7eb;
+      --brand: #2563eb; --brand-weak:#dbeafe; --ok:#10b981; --warn:#f59e0b; --bad:#ef4444;
+      --radius: 12px; --space: 12px; --space2: 20px; --shadow: 0 6px 20px rgba(0,0,0,.08);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Apple SD Gothic Neo, "Apple SD 산돌고딕 Neo", "맑은 고딕", sans-serif;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{ --bg:#0b0c0f; --fg:#f4f4f5; --muted:#9ca3af; --border:#22242a; --brand:#60a5fa; --brand-weak:#1e293b; --shadow: 0 8px 24px rgba(0,0,0,.4); }
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{ margin:0; background:var(--bg); color:var(--fg); font-family:var(--sans); -webkit-font-smoothing:antialiased; line-height:1.5; }
+    header.appbar{ position:sticky; top:0; z-index:5; backdrop-filter:saturate(1.2) blur(6px);
+      background:linear-gradient(180deg, rgba(0,0,0,0.04), transparent), var(--bg);
+      border-bottom:1px solid var(--border); padding: env(safe-area-inset-top) var(--space2) var(--space2) var(--space2); }
+    .row{display:flex; gap:var(--space); align-items:center; flex-wrap:wrap}
+    .grow{flex:1}
+    h1{font-size:clamp(18px, 2vw, 22px); margin:4px 0 0 0}
+    .badge{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; font-size:12px; border:1px solid var(--border); background:var(--brand-weak); }
+    .kpi-dot{width:8px; height:8px; border-radius:50%;}
+    .kpi-ok{background:var(--ok)} .kpi-mid{background:var(--warn)} .kpi-bad{background:var(--bad)}
+    .toolbar{display:flex; gap:8px; flex-wrap:wrap}
+    button, .btn{ appearance:none; border:1px solid var(--border); background:#0000; color:var(--fg);
+      padding:8px 12px; border-radius:10px; cursor:pointer; transition:.15s transform ease, .15s background ease, .15s border ease; }
+    button:hover{transform:translateY(-1px); background:rgba(0,0,0,.04)}
+    .btn-primary{border-color:transparent; background:var(--brand); color:white}
+    .btn-danger{border-color:transparent; background:var(--bad); color:white}
+    .btn-ghost{border-color:transparent; background:transparent}
+    .shell{ display:grid; grid-template-columns:1fr; gap:var(--space2); padding:var(--space2); max-width:1600px; margin:0 auto; }
+    @media (min-width:1024px){ .shell{grid-template-columns: 320px 1fr;} }
+    aside.sidebar{ border:1px solid var(--border); border-radius:var(--radius); padding:var(--space2); box-shadow:var(--shadow); min-height:240px; }
+    .filters{display:grid; gap:10px; grid-template-columns:1fr 1fr; margin-bottom:12px}
+    .filters label{font-size:12px; color:var(--muted)}
+    .filters select, .filters input[type="search"]{ width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--fg); }
+    .list{margin:0; padding:0; list-style:none; display:grid; gap:8px; max-height:60vh; overflow:auto}
+    .card-item{ border:1px solid var(--border); border-radius:10px; padding:10px; display:grid; gap:6px; cursor:pointer; background:linear-gradient(180deg, rgba(0,0,0,0.03), transparent); }
+    .card-item[aria-selected="true"]{outline:2px solid var(--brand)}
+    .chip{font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border)}
+    .chip-type{background:var(--brand-weak)}
+    section.workspace{ border:1px solid var(--border); border-radius:var(--radius); padding:var(--space2); box-shadow:var(--shadow); min-height:480px; }
+    .empty{ display:grid; place-items:center; min-height:40vh; text-align:center; color:var(--muted) }
+    .grid-2{display:grid; gap:var(--space2); grid-template-columns:1fr}
+    @media(min-width:640px){ .grid-2{grid-template-columns:1fr 1fr} }
+    h2{margin:0 0 8px 0; font-size:18px}
+    .section{margin-bottom:18px}
+    textarea, input[type="text"], input[type="number"], input[type="search"]{ width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--fg); font:inherit; }
+    textarea{min-height:110px; resize:vertical}
+    table{width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; border-radius:10px; border:1px solid var(--border)}
+    th,td{padding:10px; border-bottom:1px solid var(--border); vertical-align:top}
+    th{background:rgba(0,0,0,.04); text-align:left; font-weight:600}
+    tr:last-child td{border-bottom:0}
+    .row-actions{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .right{margin-left:auto}
+    .checkboxes{display:grid; gap:8px}
+    .rubric{display:grid; gap:12px}
+    .rubric-row{display:grid; grid-template-columns: 1.2fr .6fr .6fr 1.2fr; gap:10px; align-items:center}
+    .score-badge{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:10px; border:1px solid var(--border); }
+    .muted{color:var(--muted)}
+    .mono{font-family:var(--mono); font-size:12px}
+    .toast{ position:fixed; left:50%; transform:translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); z-index:10;
+      background:var(--fg); color:var(--bg); padding:10px 14px; border-radius:999px; box-shadow:var(--shadow) }
+    dialog::backdrop{background:rgba(0,0,0,.4)}
+    dialog{border:1px solid var(--border); background:var(--bg); color:var(--fg); border-radius:12px; padding:20px; max-width:min(760px, 92vw)}
+    .md-preview{ white-space:pre-wrap; border:1px solid var(--border); border-radius:10px; padding:12px; font-family:var(--mono); max-height:40vh; overflow:auto }
+    .inline-help{font-size:12px; color:var(--muted)}
+    .pill{padding:4px 8px; border-radius: 999px; border:1px solid var(--border); font-size:12px}
+    .divider{height:1px; background:var(--border); margin:12px 0}
+    @media print { header.appbar, aside.sidebar, .toolbar, .no-print { display:none !important } body { background:white; color:black }
+      section.workspace{ border:none; box-shadow:none; padding:0 } .report-print { display:block !important } }
+    .report-print{ display:none }
+    .table-actions{ display:flex; gap:8px; margin:8px 0 }
+    .ai-badge{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); }
+    .status-line{ font-size:12px; color:var(--muted); margin-left:8px }
+  </style>
+</head>
+<body>
+<header class="appbar" role="banner">
+  <div class="row">
+    <div class="grow">
+      <h1>학생 비판적 협업 연습 키트</h1>
+      <div class="inline-help">체크리스트 완료 시 피드백 프롬프트를 자동 생성하고, MD/PDF로 내보낼 수 있습니다.</div>
+    </div>
+    <div class="row toolbar" role="toolbar">
+      <button id="btnNew" class="btn-primary" title="N">새 카드 만들기</button>
+      <button id="btnSeedTop" class="btn" title="샘플 카드">샘플 카드</button>
+      <button id="btnBackup" class="btn" title="백업/복원">백업/복원</button>
+      <button id="btnExport" class="btn" title="E">보고서 내보내기</button>
+      <button id="btnAI" class="btn">AI 연결</button>
+      <span class="ai-badge" id="aiStatus">AI: 미연결</span>
+      <span id="kpi" class="badge" title="전체 카드 기반 협업 품질 지표">
+        <span class="kpi-dot kpi-mid" id="kpiDot"></span>
+        <span id="kpiLabel">협업 품질 지표: -</span>
+      </span>
+    </div>
+  </div>
+</header>
+
+<main class="shell" role="main">
+  <aside class="sidebar" aria-label="카드 목록">
+    <div class="filters">
+      <div>
+        <label for="filterType">유형</label>
+        <select id="filterType">
+          <option value="">전체</option>
+          <option value="summary">요약</option>
+          <option value="evidence">근거 비교</option>
+          <option value="counter">반례 찾기</option>
+          <option value="source">출처 신뢰도</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterStatus">상태</label>
+        <select id="filterStatus">
+          <option value="">전체</option>
+          <option value="draft">초안</option>
+          <option value="in_review">검토 중</option>
+          <option value="completed">완료</option>
+        </select>
+      </div>
+      <div style="grid-column:1/-1">
+        <label for="filterSearch">검색</label>
+        <input type="search" id="filterSearch" placeholder="제목/브리프/출처 검색…" />
+      </div>
+    </div>
+    <ul id="cardList" class="list" role="listbox" aria-label="과제 카드 목록"></ul>
+  </aside>
+
+  <section class="workspace" id="workspace" aria-live="polite">
+    <div class="empty no-selection">
+      <div>
+        <p>오른쪽 작업 공간에 표시할 카드를 선택하거나 새로 생성하세요.</p>
+        <div class="row" style="justify-content:center">
+          <button id="btnSeed" class="btn">샘플 카드 불러오기</button>
+          <button id="btnNew2" class="btn-primary">새 카드</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="exportDialog" aria-label="보고서 내보내기">
+  <h3 style="margin:0 0 10px 0">Markdown 미리보기</h3>
+  <div id="mdPreview" class="md-preview" aria-live="polite"></div>
+  <div class="divider"></div>
+  <div class="row">
+    <button id="btnDownloadMd" class="btn">.md 다운로드</button>
+    <button id="btnPrintPdf" class="btn">PDF 인쇄</button>
+    <span class="grow"></span>
+    <button id="btnCloseExport" class="btn">닫기</button>
+  </div>
+</dialog>
+
+<dialog id="backupDialog" aria-label="백업 및 복원">
+  <h3 style="margin:0 0 10px 0">백업/복원</h3>
+  <div class="row">
+    <button id="btnBackupJson" class="btn">JSON 백업 다운로드</button>
+    <label class="btn" for="restoreFile" role="button" aria-label="복원 파일 선택">JSON 불러오기</label>
+    <input id="restoreFile" type="file" accept="application/json" style="display:none" />
+    <span class="grow"></span>
+    <button id="btnCloseBackup" class="btn">닫기</button>
+  </div>
+  <div class="inline-help">백업에는 카드 내용만 포함됩니다(개인정보 없음).</div>
+</dialog>
+
+<dialog id="aiDialog" aria-label="AI 연결 설정">
+  <h3 style="margin:0 0 10px 0">Gemini 연결</h3>
+  <div class="inline-help" style="margin-bottom:8px">API 키는 이 브라우저의 로컬에만 저장됩니다. 공개 PC에서는 입력하지 마세요.</div>
+  <div class="row" style="gap:12px; flex-wrap:wrap">
+    <label style="flex:1">
+      <div>API 키</div>
+      <input id="aiKey" type="text" placeholder="AIza..." />
+    </label>
+    <label>
+      <div>모델</div>
+      <select id="aiModel">
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+        <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+        <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+      </select>
+    </label>
+    <label>
+      <div>온도</div>
+      <input id="aiTemp" type="number" min="0" max="1" step="0.1" value="0.3" />
+    </label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="btnAiTest" class="btn">연결 테스트</button>
+    <span class="grow"></span>
+    <button id="btnAiSave" class="btn-primary">저장</button>
+    <button id="btnAiClose" class="btn">닫기</button>
+  </div>
+</dialog>
+
+<div id="printArea" class="report-print"></div>
+<div id="toast" class="toast" style="display:none" role="status" aria-live="polite"></div>
+
+<script type="module">
+/** ========= TYPES ========= **/
+/** @typedef {'summary'|'evidence'|'counter'|'source'} CardType */
+/** @typedef {'draft'|'in_review'|'completed'} CardStatus */
+/** @typedef {{claim:string, support:string, source:string, strength?:number}} EvidencePair */
+/** @typedef {{example:string, impact:string}} CounterItem */
+/** @typedef {{source:string, credibility:number, notes:string, author?:string, org?:string, year?:string, expertise?:string, conflict?:string}} SourceCheck */
+/** @typedef {{id:string,label:string,required:boolean,done:boolean}} ChecklistItem */
+/** @typedef {{criterion:string, weight:number, score:number, notes:string}} RubricItem */
+/** @typedef {{id:string, title:string, type:CardType, brief:string, aiSnippet?:string,
+    inputs:{summary?:string, evidencePairs?:EvidencePair[], counterexamples?:CounterItem[], sourceChecks?:SourceCheck[]},
+    checklist:ChecklistItem[], rubric:RubricItem[], status:CardStatus, feedbackPrompt:string}} Card */
+/** @typedef {{cards: Card[], lastSavedAt: number, selectedId?: string}} AppState */
+/** @typedef {{provider:'gemini', key?:string, model?:string, temperature?:number}} AIConfig */
+
+/** ========= STATE ========= **/
+const STORAGE_KEY = "critcollab:v1";
+const AI_KEY = "critcollab:ai";
+const MAX_UNDO = 20;
+/** @type {AppState} */
+let state = load() || { cards: [], lastSavedAt: Date.now(), selectedId: undefined };
+/** @type {AIConfig} */
+let ai = loadAI();
+let undoStack = []; let redoStack = [];
+let saveTimer;
+
+/** ========= DOM ========= **/
+const elList = document.getElementById('cardList');
+const elWorkspace = document.getElementById('workspace');
+const elKpi = document.getElementById('kpiLabel');
+const elKpiDot = document.getElementById('kpiDot');
+const elBtnNew = document.getElementById('btnNew');
+const elBtnNew2 = document.getElementById('btnNew2');
+const elBtnSeed = document.getElementById('btnSeed');
+const elBtnSeedTop = document.getElementById('btnSeedTop');
+const elFilterType = document.getElementById('filterType');
+const elFilterStatus = document.getElementById('filterStatus');
+const elFilterSearch = document.getElementById('filterSearch');
+const elExportDialog = document.getElementById('exportDialog');
+const elBackupDialog = document.getElementById('backupDialog');
+const elMdPreview = document.getElementById('mdPreview');
+const elBtnExport = document.getElementById('btnExport');
+const elBtnDownloadMd = document.getElementById('btnDownloadMd');
+const elBtnPrintPdf = document.getElementById('btnPrintPdf');
+const elBtnCloseExport = document.getElementById('btnCloseExport');
+const elBtnBackup = document.getElementById('btnBackup');
+const elBtnBackupJson = document.getElementById('btnBackupJson');
+const elBtnCloseBackup = document.getElementById('btnCloseBackup');
+const elRestoreFile = document.getElementById('restoreFile');
+const elToast = document.getElementById('toast');
+const elPrintArea = document.getElementById('printArea');
+const elBtnAI = document.getElementById('btnAI');
+const elAIDialog = document.getElementById('aiDialog');
+const elAiKey = document.getElementById('aiKey');
+const elAiModel = document.getElementById('aiModel');
+const elAiTemp = document.getElementById('aiTemp');
+const elAiTest = document.getElementById('btnAiTest');
+const elAiSave = document.getElementById('btnAiSave');
+const elAiClose = document.getElementById('btnAiClose');
+const elAiStatus = document.getElementById('aiStatus');
+
+/** ========= UTILS ========= **/
+function uid(){ return "c_" + Math.random().toString(36).slice(2,10) }
+function clamp(n,min,max){ return Math.max(min, Math.min(max, n)) }
+function notify(msg){ elToast.textContent=msg; elToast.style.display='block'; setTimeout(()=>elToast.style.display='none', 1500); }
+function save(silent=false){ state.lastSavedAt = Date.now(); localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); if(!silent) notify("저장됨"); }
+function autosave(){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>save(true), 600); }
+function load(){ try{ const json=localStorage.getItem(STORAGE_KEY); return json?JSON.parse(json):null }catch(e){ return null } }
+function snapshot(){ return JSON.stringify(state) }
+function applySnapshot(json){ state = JSON.parse(json); save(true); renderAll() }
+function pushUndo(){ undoStack.push(snapshot()); if(undoStack.length>MAX_UNDO) undoStack.shift(); redoStack.length=0 }
+function undo(){ if(!undoStack.length) return notify("되돌릴 작업이 없습니다"); redoStack.push(snapshot()); applySnapshot(undoStack.pop()); notify("실행 취소") }
+function redo(){ if(!redoStack.length) return notify("다시 실행할 작업이 없습니다"); undoStack.push(snapshot()); applySnapshot(redoStack.pop()); notify("다시 실행") }
+function currentCard(){ return state.cards.find(c=>c.id===state.selectedId) }
+function setSelected(id){ state.selectedId=id; renderAll() }
+function cardStatusLabel(s){ return s==='draft'?'초안':(s==='in_review'?'검토 중':'완료') }
+function cardTypeLabel(t){ return t==='summary'?'요약':t==='evidence'?'근거 비교':t==='counter'?'반례 찾기':'출처 신뢰도' }
+function loadAI(){ try{ const x=localStorage.getItem(AI_KEY); return x?JSON.parse(x):{provider:'gemini'} }catch{ return {provider:'gemini'} } }
+function saveAI(){ localStorage.setItem(AI_KEY, JSON.stringify(ai)); renderAIStatus(); }
+function setStatus(el, msg, color=''){ el.textContent = msg; el.style.color = color || 'var(--muted)'; }
+
+/** Focus-safe updater */
+function updateCardSilent(card, mutator){
+  pushUndo();
+  const idx = state.cards.findIndex(c=>c.id===card.id);
+  if(idx<0) return;
+  const copy = JSON.parse(JSON.stringify(state.cards[idx]));
+  mutator(copy);
+  state.cards[idx] = copy;
+  autosave();
+  refreshDynamicUI();
+}
+/** Structural change → re-render */
+function updateCardRerender(card, mutator){
+  pushUndo();
+  const idx = state.cards.findIndex(c=>c.id===card.id);
+  if(idx<0) return;
+  const copy = JSON.parse(JSON.stringify(state.cards[idx]));
+  mutator(copy);
+  state.cards[idx] = copy;
+  autosave();
+  renderWorkspace();
+  refreshDynamicUI();
+}
+
+/** ========= FACTORY & SEED ========= **/
+function makeCard(type, title, brief, aiSnippet){
+  const baseChecks = [
+    {id:"read", label:"원문·초안 정독", required:true, done:false},
+    {id:"key", label:"핵심 주장 식별", required:true, done:false},
+    {id:"orig", label:"표절/중복 아님", required:true, done:false},
+    {id:"cite", label:"출처 표기", required:true, done:false},
+  ];
+  let rubric, extraChecks=[];
+  if(type==='summary'){
+    rubric=[{criterion:"정확성",weight:0.4,score:0,notes:""},{criterion:"명료성",weight:0.3,score:0,notes:""},{criterion:"간결성",weight:0.3,score:0,notes:""}];
+    extraChecks=[{id:"mislead",label:"오해 가능 지점 표시",required:true,done:false}];
+  }else if(type==='evidence'){
+    rubric=[{criterion:"관련성",weight:0.35,score:0,notes:""},{criterion:"균형성",weight:0.35,score:0,notes:""},{criterion:"추적 가능성",weight:0.30,score:0,notes:""}];
+    extraChecks=[{id:"opp",label:"반대 견해 최소 1개 검토",required:true,done:false}];
+  }else if(type==='counter'){
+    rubric=[{criterion:"반례 타당성",weight:0.4,score:0,notes:""},{criterion:"다양성",weight:0.3,score:0,notes:""},{criterion:"영향 분석",weight:0.3,score:0,notes:""}];
+    extraChecks=[{id:"min2",label:"반례 2개 이상 제시",required:true,done:false}];
+  }else{
+    rubric=[{criterion:"권위성",weight:0.3,score:0,notes:""},{criterion:"투명성",weight:0.3,score:0,notes:""},{criterion:"일관성",weight:0.2,score:0,notes:""},{criterion:"적시성",weight:0.2,score:0,notes:""}];
+    extraChecks=[{id:"meta",label:"저자/기관/연도/전문성/이해상충 기입",required:true,done:false}];
+  }
+  return { id: uid(), title: title||"새 과제", type, brief: brief||"", aiSnippet: aiSnippet||"",
+    inputs:{summary:"",evidencePairs:[],counterexamples:[],sourceChecks:[]},
+    checklist: baseChecks.concat(extraChecks), rubric, status:'draft', feedbackPrompt:"" };
+}
+function seed(){
+  const cards=[
+    makeCard('summary',"기사 요약 연습","다음 AI 초안을 3문장으로 요약하고 오해 가능 지점을 표시하세요.","생성형 AI는 대학 교육에 기회와 위험을 동시에 가져온다. 편의성은 높지만 무비판적 사용은 학습 품질을 저하시킬 수 있다. 비판적 협업을 위한 과제 설계와 인간 검토가 필요하다."),
+    makeCard('evidence',"근거 비교 연습","두 주장 간 근거의 힘과 출처를 비교하세요(최소 2쌍).",""),
+    makeCard('counter',"반례 찾기 연습","원 주장에 대한 반례 2개를 제시하고 신뢰도 영향 분석을 쓰세요.",""),
+    makeCard('source',"출처 신뢰도 평가","3개 출처의 신뢰도를 1~5로 평가하고 근거를 남기세요.","")
+  ];
+  state.cards=cards; state.selectedId=cards[0].id; save(true); renderAll();
+}
+
+/** ========= CALC / EXPORT ========= **/
+function gatingPass(card){
+  const requiredOk = card.checklist.filter(x=>x.required).every(x=>x.done);
+  if(!requiredOk) return false;
+  if(card.type==='summary'){ const text=(card.inputs.summary||'').trim(); const parts = text.split(/(?:[.!?]\s+|\n+)/).filter(Boolean); return parts.length>=3 }
+  if(card.type==='evidence'){ return (card.inputs.evidencePairs||[]).filter(p=>p.claim&&p.support&&p.source).length>=2 }
+  if(card.type==='counter'){ return (card.inputs.counterexamples||[]).filter(p=>p.example&&p.impact).length>=2 }
+  if(card.type==='source'){ return (card.inputs.sourceChecks||[]).filter(p=>p.source&&p.credibility>0).length>=2 }
+  return false;
+}
+function calcRubricScore(card){
+  const totalWeight = card.rubric.reduce((a,b)=>a+b.weight,0)||1;
+  const s = card.rubric.reduce((sum,r)=>sum+((r.score||0)*r.weight),0);
+  return Math.round((s/(5*totalWeight))*100);
+}
+function computeKPI(){
+  const completed = state.cards.filter(c=>c.status==='completed'||gatingPass(c));
+  if(!completed.length) return {score:0, level:'mid'};
+  const avg = Math.round(completed.reduce((a,c)=>a+calcRubricScore(c),0)/completed.length);
+  return {score:avg, level: avg>=75?'ok':(avg<=50?'bad':'mid')};
+}
+function assemblePrompt(card, verbose=false){
+  const header = `과제 맥락: ${card.brief||"(미기입)"}\n유형: ${cardTypeLabel(card.type)}\n제목: ${card.title}`;
+  let review="";
+  if(card.type==='summary'){ review=`검토 요약: ${(card.inputs.summary||"").trim().slice(0,2000)}\n발견된 오해 가능 지점: 체크리스트 '오해 가능 지점' 표시.`; }
+  else if(card.type==='evidence'){
+    const pairs=(card.inputs.evidencePairs||[]).map((p,i)=>`- [${i+1}] 주장:${p.claim}\n  근거:${p.support}\n  출처:${p.source}\n  강도:${p.strength||"-"}`).join("\n");
+    review=`근거 비교 요약:\n${pairs}`;
+  }else if(card.type==='counter'){
+    const cs=(card.inputs.counterexamples||[]).map((p,i)=>`- [${i+1}] 반례:${p.example}\n  영향:${p.impact}`).join("\n");
+    review=`반례 요약:\n${cs}`;
+  }else{
+    const ss=(card.inputs.sourceChecks||[]).map((p,i)=>`- [${i+1}] 출처:${p.source}\n  신뢰도:${p.credibility}\n  근거:${p.notes}`).join("\n");
+    review=`출처 신뢰도 요약:\n${ss}`;
+  }
+  const issues=(card.rubric||[]).map(r=>`- [${r.criterion}] 점수 ${r.score||0}/5, 메모:${r.notes||"-"}`).join("\n");
+  const nextReq=`다음 수정 요청:\n- 위 문제점을 개선하여 초안을 재작성하세요.\n- 반드시 출처를 명시하고, 반대 견해 1개 이상을 비교하세요.`;
+  const rules = verbose?`형식 규칙:\n- 문장 길이: 20~25어절 중심\n- 참조: 각 문장에 (저자,연도)\n- 길이: 200~300단어, bullet 3~5개 포함`:`형식 규칙: 간결한 bullet 3~5개, 각 bullet에 출처 1개 이상 표기`;
+  return `${header}\n\n${review}\n\n발견한 문제점(루브릭 기반):\n${issues}\n\n${nextReq}\n\n${rules}`;
+}
+function cardToMarkdown(card){
+  const head=`### ${card.title} (${cardTypeLabel(card.type)})\n상태: ${cardStatusLabel(card.status)}\n`;
+  let body=`- 브리프: ${card.brief||"-"}\n`;
+  if(card.aiSnippet) body+=`- AI 발췌: ${card.aiSnippet}\n`;
+  body+=`- 체크리스트: ${card.checklist.map(c=>`${c.done?"[x]":"[ ]"} ${c.label}`).join(", ")}\n`;
+  if(card.type==='summary'){ body+=`- 요약: ${(card.inputs.summary||"").trim().slice(0,2000)}\n`; }
+  else if(card.type==='evidence'){
+    body+=`- 근거 비교:\n`; (card.inputs.evidencePairs||[]).forEach((p,i)=> body+=`  - (${i+1}) 주장:${p.claim} | 근거:${p.support} | 출처:${p.source} | 강도:${p.strength||"-"}\n`);
+  }else if(card.type==='counter'){
+    body+=`- 반례:\n`; (card.inputs.counterexamples||[]).forEach((p,i)=> body+=`  - (${i+1}) 반례:${p.example} | 영향:${p.impact}\n`);
+  }else{
+    body+=`- 출처 신뢰도:\n`; (card.inputs.sourceChecks||[]).forEach((p,i)=> body+=`  - (${i+1}) ${p.source} | 신뢰도:${p.credibility}/5 | 근거:${p.notes}\n`);
+  }
+  const score=calcRubricScore(card);
+  body+=`- 루브릭 점수: ${score}/100\n`;
+  if(card.feedbackPrompt){ body+=`\n**Feedback Prompt**\n\n${card.feedbackPrompt}\n`; }
+  return `${head}\n${body}\n`;
+}
+function exportMarkdown(){
+  const head=`# 학생 비판적 협업 연습 키트 보고서\n생성: ${new Date().toLocaleString()}\n총 카드: ${state.cards.length}\n`;
+  return `${head}\n${state.cards.map(cardToMarkdown).join("\n---\n")}\n`;
+}
+
+/** ========= AI (Gemini) ========= **/
+async function geminiGenerate(text){
+  if(!ai?.key) throw new Error("Gemini API 키가 설정되어 있지 않습니다.");
+  const model = ai.model || "gemini-2.5-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = {
+    contents: [{role:"user", parts:[{text:text}]}],
+    generationConfig: { temperature: Number(ai.temperature ?? 0.3), maxOutputTokens: 800 }
+  };
+  console.log("[Gemini] POST", url, "model:", model);
+  const res = await fetch(url, {
+    method:"POST",
+    mode:"cors",
+    headers:{ "Content-Type":"application/json", "x-goog-api-key": ai.key },
+    body: JSON.stringify(body)
+  });
+  if(!res.ok){ const t=await res.text(); console.error("[Gemini] HTTP error", res.status, t); throw new Error("Gemini 오류: "+res.status+" "+t); }
+  const data = await res.json();
+  const out = data?.candidates?.[0]?.content?.parts?.map(p=>p.text).join("") || "";
+  if(!out) throw new Error("응답이 비어 있습니다.");
+  return out.trim();
+}
+function renderAIStatus(){
+  if(ai?.key){
+    elAiStatus.textContent = `AI: 연결됨 (${ai.model||"gemini-2.5-flash"})`;
+  }else{
+    elAiStatus.textContent = "AI: 미연결";
+  }
+}
+
+/** ========= RENDER ========= **/
+function renderAll(){ renderList(); renderWorkspace(); refreshDynamicUI(); renderAIStatus(); }
+function renderKPI(){
+  const {score, level} = computeKPI();
+  elKpi.textContent = `협업 품질 지표: ${score?score+" / 100":"-"}`;
+  elKpiDot.className = 'kpi-dot ' + (level==='ok'?'kpi-ok':level==='bad'?'kpi-bad':'kpi-mid');
+}
+function filteredCards(){
+  const type = elFilterType.value, status = elFilterStatus.value, q = (elFilterSearch.value||"").toLowerCase();
+  return state.cards.filter(c=>{
+    if(type && c.type!==type) return false;
+    if(status && c.status!==status) return false;
+    if(q){
+      const hay = (c.title+" "+c.brief+" "+(c.aiSnippet||"")+JSON.stringify(c.inputs||{})).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function renderList(){
+  elList.innerHTML = "";
+  const items = filteredCards();
+  if(!items.length){
+    const li = document.createElement('li'); li.className='muted'; li.textContent = "조건에 맞는 카드가 없습니다."; elList.appendChild(li); return;
+  }
+  items.forEach(c=>{
+    const li = document.createElement('li'); li.className = 'card-item'; li.setAttribute('role','option'); li.setAttribute('aria-selected', String(c.id===state.selectedId));
+    li.addEventListener('click', ()=> setSelected(c.id));
+    const top = document.createElement('div'); top.className='row';
+    const title = document.createElement('strong'); title.textContent = c.title; top.appendChild(title);
+    const chips = document.createElement('div'); chips.className='row right';
+    const chType = document.createElement('span'); chType.className='chip chip-type'; chType.textContent = cardTypeLabel(c.type);
+    const chStatus = document.createElement('span'); chStatus.className='chip'; chStatus.textContent = cardStatusLabel(c.status);
+    chips.appendChild(chType); chips.appendChild(chStatus);
+    const brief = document.createElement('div'); brief.className='muted'; brief.textContent = c.brief || "(브리프 없음)";
+    li.appendChild(top); li.appendChild(brief); li.appendChild(chips);
+    elList.appendChild(li);
+  });
+}
+function renderInputs(card){
+  const wrap = document.createElement('div');
+  if(card.type==='summary'){
+    const g = document.createElement('div'); g.className='section';
+    const label = document.createElement('label'); label.textContent = "요약 입력";
+    const help = document.createElement('div'); help.className='inline-help'; help.textContent = "3문장 요약. 핵심 주장/근거 분리, 오해 가능 지점 표시.";
+    const t = document.createElement('textarea'); t.placeholder="3문장 요약을 작성하세요."; t.value=card.inputs.summary||"";
+    t.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.summary = t.value ));
+    g.appendChild(label); g.appendChild(help); g.appendChild(t);
+    wrap.appendChild(g);
+  }
+  if(card.type==='evidence'){
+    const g = document.createElement('div'); g.className='section';
+    const title = document.createElement('h3'); title.textContent="근거 비교 입력"; g.appendChild(title);
+    const help = document.createElement('div'); help.className='inline-help'; help.textContent="최소 2쌍: 주장, 근거, 출처, 강도(1~5)."; g.appendChild(help);
+    const table = document.createElement('table');
+    table.innerHTML = `<thead><tr><th>#</th><th>주장</th><th>근거</th><th>출처</th><th>강도 1–5</th><th></th></tr></thead><tbody></tbody>`;
+    const tbody = table.querySelector('tbody');
+    const pairs = card.inputs.evidencePairs||[];
+    pairs.forEach((p,idx)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${idx+1}</td>`;
+      const tdClaim = document.createElement('td'); const i1=document.createElement('input'); i1.type='text'; i1.value=p.claim||""; i1.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.evidencePairs[idx].claim = i1.value )); tdClaim.appendChild(i1);
+      const tdSup = document.createElement('td'); const i2=document.createElement('input'); i2.type='text'; i2.value=p.support||""; i2.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.evidencePairs[idx].support = i2.value )); tdSup.appendChild(i2);
+      const tdSrc = document.createElement('td'); const i3=document.createElement('input'); i3.type='text'; i3.value=p.source||""; i3.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.evidencePairs[idx].source = i3.value )); tdSrc.appendChild(i3);
+      const tdStr = document.createElement('td'); const i4=document.createElement('input'); i4.type='number'; i4.min='1'; i4.max='5'; i4.step='1'; i4.value=String(p.strength||0); i4.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.evidencePairs[idx].strength = clamp(parseInt(i4.value||'0',10),1,5) )); tdStr.appendChild(i4);
+      const tdDel = document.createElement('td'); const del = document.createElement('button'); del.className='btn'; del.textContent='삭제'; del.addEventListener('click', ()=> updateCardRerender(card, c=> c.inputs.evidencePairs.splice(idx,1) )); tdDel.appendChild(del);
+      tr.appendChild(tdClaim); tr.appendChild(tdSup); tr.appendChild(tdSrc); tr.appendChild(tdStr); tr.appendChild(tdDel);
+      tbody.appendChild(tr);
+    });
+    const actions = document.createElement('div'); actions.className='table-actions';
+    const add = document.createElement('button'); add.className='btn'; add.textContent='행 추가'; add.addEventListener('click', ()=> updateCardRerender(card, c=> (c.inputs.evidencePairs||(c.inputs.evidencePairs=[])).push({claim:"",support:"",source:"",strength:3}) ));
+    actions.appendChild(add);
+    g.appendChild(table); g.appendChild(actions);
+    wrap.appendChild(g);
+  }
+  if(card.type==='counter'){
+    const g = document.createElement('div'); g.className='section';
+    const title = document.createElement('h3'); title.textContent="반례 입력"; g.appendChild(title);
+    const help = document.createElement('div'); help.className='inline-help'; help.textContent="최소 2개: 반례 내용과 원 주장에 미치는 영향."; g.appendChild(help);
+    const list = document.createElement('div'); list.className='rubric';
+    (card.inputs.counterexamples||[]).forEach((citem,idx)=>{
+      const row = document.createElement('div'); row.className='grid-2';
+      const ex = document.createElement('textarea'); ex.placeholder='반례'; ex.value=citem.example||""; ex.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.counterexamples[idx].example = ex.value ));
+      const im = document.createElement('textarea'); im.placeholder='영향 분석'; im.value=citem.impact||""; im.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.counterexamples[idx].impact = im.value ));
+      const del = document.createElement('button'); del.className='btn'; del.textContent='삭제'; del.addEventListener('click', ()=> updateCardRerender(card, c=> c.inputs.counterexamples.splice(idx,1) ));
+      row.appendChild(ex); row.appendChild(im); list.appendChild(row); list.appendChild(del);
+    });
+    const add = document.createElement('button'); add.className='btn'; add.textContent='반례 추가'; add.addEventListener('click', ()=> updateCardRerender(card, c=> (c.inputs.counterexamples||(c.inputs.counterexamples=[])).push({example:"",impact:""})  ));
+    g.appendChild(list); g.appendChild(add);
+    wrap.appendChild(g);
+  }
+  if(card.type==='source'){
+    const g = document.createElement('div'); g.className='section';
+    const title = document.createElement('h3'); title.textContent="출처 신뢰도 입력"; g.appendChild(title);
+    const help = document.createElement('div'); help.className='inline-help'; help.textContent="각 출처별 신뢰도(1~5)와 메타데이터(저자·기관·연도·전문성·이해상충)를 기록하세요."; g.appendChild(help);
+    const table = document.createElement('table');
+    table.innerHTML = `<thead><tr><th>#</th><th>출처</th><th>신뢰도</th><th>근거</th><th>저자</th><th>기관</th><th>연도</th><th>전문성</th><th>이해상충</th><th></th></tr></thead><tbody></tbody>`;
+    const tbody = table.querySelector('tbody');
+    (card.inputs.sourceChecks||[]).forEach((s,idx)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${idx+1}</td>`;
+      function tdInput(val, on){ const td=document.createElement('td'); const i=document.createElement('input'); i.type='text'; i.value=val||""; i.addEventListener('input', on); td.appendChild(i); return td }
+      const tdSrc = tdInput(s.source, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].source = e.target.value ));
+      const tdCred = document.createElement('td'); const num=document.createElement('input'); num.type='number'; num.min='1'; num.max='5'; num.step='1'; num.value=String(s.credibility||0); num.addEventListener('input', ()=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].credibility = clamp(parseInt(num.value||'0',10),1,5) )); tdCred.appendChild(num);
+      const tdNotes = tdInput(s.notes, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].notes = e.target.value ));
+      const tdAuthor = tdInput(s.author, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].author = e.target.value ));
+      const tdOrg = tdInput(s.org, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].org = e.target.value ));
+      const tdYear = tdInput(s.year, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].year = e.target.value ));
+      const tdExp = tdInput(s.expertise, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].expertise = e.target.value ));
+      const tdCon = tdInput(s.conflict, (e)=> updateCardSilent(card, c=> c.inputs.sourceChecks[idx].conflict = e.target.value ));
+      const tdDel = document.createElement('td'); const del=document.createElement('button'); del.className='btn'; del.textContent='삭제'; del.addEventListener('click', ()=> updateCardRerender(card, c=> c.inputs.sourceChecks.splice(idx,1) )); tdDel.appendChild(del);
+      tr.appendChild(tdSrc); tr.appendChild(tdCred); tr.appendChild(tdNotes); tr.appendChild(tdAuthor); tr.appendChild(tdOrg); tr.appendChild(tdYear); tr.appendChild(tdExp); tr.appendChild(tdCon); tr.appendChild(tdDel);
+      tbody.appendChild(tr);
+    });
+    const actions = document.createElement('div'); actions.className='table-actions';
+    const add = document.createElement('button'); add.className='btn'; add.textContent='행 추가'; add.addEventListener('click', ()=> updateCardRerender(card, c=> (c.inputs.sourceChecks||(c.inputs.sourceChecks=[])).push({source:"",credibility:3,notes:"",author:"",org:"",year:"",expertise:"",conflict:""}) ));
+    actions.appendChild(add);
+    g.appendChild(table); g.appendChild(actions);
+    wrap.appendChild(g);
+  }
+  return wrap;
+}
+function renderWorkspace(){
+  const card = currentCard();
+  if(!card){ elWorkspace.innerHTML = `<div class="empty"><div><p>선택된 카드가 없습니다. 좌측에서 선택하거나 새 카드를 만드세요.</p></div></div>`; return; }
+  elWorkspace.innerHTML = "";
+  const header = document.createElement('div'); header.className='row';
+  const h2 = document.createElement('h2'); h2.textContent = `${card.title}`;
+  const typePill = document.createElement('span'); typePill.className='pill'; typePill.textContent=cardTypeLabel(card.type);
+  const statusPill = document.createElement('span'); statusPill.className='pill'; statusPill.textContent=cardStatusLabel(card.status);
+  const score = document.createElement('span'); score.className='score-badge'; score.id='scoreBadge';
+  score.innerHTML = `<strong>루브릭</strong> ${calcRubricScore(card)} / 100`;
+  header.appendChild(h2); header.appendChild(typePill); header.appendChild(statusPill); header.appendChild(score);
+  const actions = document.createElement('div'); actions.className='row-actions right';
+  actions.appendChild(button('복제', ()=>cloneCard(card.id)));
+  actions.appendChild(button('삭제', ()=>{ if(confirm('이 카드를 삭제할까요?')) deleteCard(card.id) }, 'btn-danger'));
+  header.appendChild(actions);
+  elWorkspace.appendChild(header);
+
+  const meta = document.createElement('div'); meta.className='section grid-2';
+  meta.appendChild(labeledInput('제목', card.title, v=> updateCardSilent(card, c=> c.title=v )));
+  meta.appendChild(labeledSelect('유형', [
+    {value:'summary',label:'요약'}, {value:'evidence',label:'근거 비교'}, {value:'counter',label:'반례 찾기'}, {value:'source',label:'출처 신뢰도'}
+  ], card.type, v=> updateCardRerender(card, c=>{
+    const nc = makeCard(v, c.title, c.brief, c.aiSnippet);
+    nc.id=c.id; nc.status=c.status; nc.feedbackPrompt=c.feedbackPrompt;
+    state.cards[state.cards.findIndex(x=>x.id===c.id)] = nc;
+  })));
+  meta.appendChild(labeledTextarea('브리프(과제 맥락/요구사항)', card.brief, v=> updateCardSilent(card, c=> c.brief=v )));
+  meta.appendChild(labeledTextarea('AI 발췌(선택, 검토 대상 텍스트)', card.aiSnippet||"", v=> updateCardSilent(card, c=> c.aiSnippet=v )));
+  elWorkspace.appendChild(meta);
+
+  const inputsWrap = document.createElement('div'); inputsWrap.className='section';
+  inputsWrap.appendChild(renderInputs(card));
+  elWorkspace.appendChild(inputsWrap);
+
+  const checks = document.createElement('div'); checks.className='section';
+  checks.appendChild(document.createElement('h3')).textContent="체크리스트";
+  const chkWrap = document.createElement('div'); chkWrap.className='checkboxes';
+  card.checklist.forEach(item=>{
+    const id = `${card.id}_${item.id}`;
+    const row = document.createElement('div'); row.className='row';
+    const label = document.createElement('label'); label.setAttribute('for',id);
+    const cb = document.createElement('input'); cb.type='checkbox'; cb.id=id; cb.checked=item.done;
+    cb.addEventListener('change', ()=>{ updateCardSilent(card, c=>{ const it = c.checklist.find(x=>x.id===item.id); if(it) it.done = cb.checked; }); });
+    label.appendChild(cb); label.appendChild(document.createTextNode(" "+item.label + (item.required?" *":"")));
+    row.appendChild(label); chkWrap.appendChild(row);
+  });
+  const gateInfo = document.createElement('div'); gateInfo.className='inline-help'; gateInfo.textContent = "별(*)은 필수 항목입니다.";
+  checks.appendChild(chkWrap); checks.appendChild(gateInfo);
+  elWorkspace.appendChild(checks);
+
+  const rub = document.createElement('div'); rub.className='section';
+  rub.appendChild(document.createElement('h3')).textContent="루브릭 & 점수";
+  const rGrid = document.createElement('div'); rGrid.className='rubric';
+  card.rubric.forEach((r,i)=>{
+    const row = document.createElement('div'); row.className='rubric-row';
+    row.appendChild(span(r.criterion));
+    const weight = span(`가중치 ${Math.round(r.weight*100)}%`); weight.className='muted'; row.appendChild(weight);
+    const scoreInput = document.createElement('input'); scoreInput.type='number'; scoreInput.min='0'; scoreInput.max='5'; scoreInput.step='1'; scoreInput.value=String(r.score||0);
+    scoreInput.addEventListener('input', ()=>{ updateCardSilent(card, c=> c.rubric[i].score = clamp(parseInt(scoreInput.value||'0',10),0,5) ); });
+    row.appendChild(scoreInput);
+    const notes = document.createElement('input'); notes.type='text'; notes.placeholder='메모'; notes.value = r.notes||"";
+    notes.addEventListener('input', ()=> updateCardSilent(card, c=> c.rubric[i].notes = notes.value ));
+    row.appendChild(notes);
+    rGrid.appendChild(row);
+  });
+  rub.appendChild(rGrid);
+  elWorkspace.appendChild(rub);
+
+  const foot = document.createElement('div'); foot.className='row';
+  const statusSel = labeledSelect('상태',[{value:'draft',label:'초안'},{value:'in_review',label:'검토 중'},{value:'completed',label:'완료'}], card.status, v=> updateCardSilent(card, c=> c.status=v ));
+  foot.appendChild(statusSel);
+  const genBtn = button('피드백 프롬프트 생성', async ()=>{
+    const verbose = document.getElementById('promptVerbose')?.checked;
+    if(!gatingPass(currentCard())){ notify('생성 조건 미충족: 체크리스트(*) 완료와 최소 입력 요건을 충족하세요. (요약=3문장/근거=2쌍/반례=2개/출처=2개)'); return; }
+    const assembled = assemblePrompt(currentCard(), !!verbose);
+    // 즉시 오프라인 조립본을 반영 (사용자는 최소 결과 보장)
+    updateCardSilent(currentCard(), c=> c.feedbackPrompt = assembled);
+    renderWorkspace(); // textarea에 바로 반영
+    const statusEl = document.getElementById('genStatus');
+    const btn = genBtn; btn.disabled = true; btn.textContent = "생성 중…"; setStatus(statusEl, "오프라인 조립 완료 → AI 생성 시 덮어씁니다.");
+    try{
+      if(ai?.key){
+        const out = await geminiGenerate(
+`당신은 교수 보조자입니다. 아래 과제와 검토 결과를 바탕으로 한국어로 학생에게 줄 구체적 피드백 프롬프트(간결한 bullet 3~6개 + 끝에 체크리스트)를 작성하세요.
+가능하면 출처 표기 규칙을 한 줄로 명시하세요.
+
+=== 입력 ===
+${assembled}
+`
+        );
+        updateCardRerender(currentCard(), c=> c.feedbackPrompt = out );
+        setStatus(statusEl, "Gemini 생성 완료", "var(--ok)");
+        notify("Gemini로 생성 완료");
+      }else{
+        setStatus(statusEl, "AI 키가 없어 오프라인 조립본으로 유지됩니다.");
+      }
+    }catch(e){
+      console.error(e);
+      setStatus(statusEl, "AI 생성 실패: "+e.message, "var(--bad)");
+      notify("AI 생성 실패: 오프라인 조립본 유지");
+    }finally{
+      btn.disabled = false; btn.textContent = "피드백 프롬프트 생성";
+    }
+  }, 'btn-primary');
+  genBtn.id='btnGen'; // always enabled; validate on click
+  const verboseToggle = document.createElement('label'); verboseToggle.className='row'; verboseToggle.style.marginLeft='auto';
+  verboseToggle.innerHTML = `<input type="checkbox" id="promptVerbose"/> 자세 버전`;
+  foot.appendChild(genBtn);
+  const statusLine = document.createElement('span'); statusLine.id = 'genStatus'; statusLine.className='status-line'; foot.appendChild(statusLine);
+  foot.appendChild(verboseToggle);
+  elWorkspace.appendChild(foot);
+
+  const fp = document.createElement('div'); fp.className='section';
+  fp.appendChild(document.createElement('h3')).textContent="Feedback Prompt";
+  const ta = document.createElement('textarea'); ta.className='mono'; ta.placeholder='피드백 프롬프트가 여기에 생성됩니다'; ta.value = card.feedbackPrompt || "";
+  ta.addEventListener('input', ()=> updateCardSilent(card, c=> c.feedbackPrompt = ta.value ));
+  const copyRow = document.createElement('div'); copyRow.className='row';
+  const btnCopy = button('복사', async ()=>{ try{ await navigator.clipboard.writeText(ta.value||""); notify('복사됨'); }catch(e){ notify('복사 실패'); } });
+  copyRow.appendChild(btnCopy);
+  fp.appendChild(ta); fp.appendChild(copyRow);
+  elWorkspace.appendChild(fp);
+}
+function refreshDynamicUI(){
+  const card = currentCard(); if(!card) return;
+  renderKPI();
+  const badge = document.getElementById('scoreBadge'); if(badge) badge.innerHTML = `<strong>루브릭</strong> ${calcRubricScore(card)} / 100`;
+  const gen = document.getElementById('btnGen'); if(gen) gen.disabled = !gatingPass(card);
+}
+function span(text){ const s=document.createElement('span'); s.textContent=text; return s }
+function button(label, onclick, cls='btn'){ const b=document.createElement('button'); b.className=cls; b.textContent=label; b.addEventListener('click', onclick); return b }
+function labeledInput(label, value, oninput){ const w=document.createElement('div'); const l=document.createElement('label'); l.textContent=label; const i=document.createElement('input'); i.type='text'; i.value=value||""; i.addEventListener('input', ()=>{ oninput(i.value); autosave(); }); w.appendChild(l); w.appendChild(i); return w }
+function labeledTextarea(label, value, oninput){ const w=document.createElement('div'); const l=document.createElement('label'); l.textContent=label; const t=document.createElement('textarea'); t.value=value||""; t.addEventListener('input', ()=>{ oninput(t.value); autosave(); }); w.appendChild(l); w.appendChild(t); return w }
+function labeledSelect(label, options, value, onchange){ const w=document.createElement('div'); const l=document.createElement('label'); l.textContent=label; const s=document.createElement('select'); options.forEach(o=>{ const op=document.createElement('option'); op.value=o.value; op.textContent=o.label; if(o.value===value) op.selected=true; s.appendChild(op); }); s.addEventListener('change', ()=>{ onchange(s.value); autosave(); }); w.appendChild(l); w.appendChild(s); return w }
+
+/** ========= EXPORT / BACKUP / PRINT ========= **/
+function openExport(){ elMdPreview.textContent = exportMarkdown(); elExportDialog.showModal(); }
+function closeExport(){ elExportDialog.close(); }
+function downloadMd(){ const blob=new Blob([elMdPreview.textContent],{type:'text/markdown;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`critcollab_report_${Date.now()}.md`; a.click(); URL.revokeObjectURL(a.href); }
+function printPdf(){ elPrintArea.innerHTML = `<article style="max-width:800px;margin:0 auto"><h1>학생 비판적 협업 연습 키트 보고서</h1><p class="muted">${new Date().toLocaleString()}</p><pre class="mono" style="white-space:pre-wrap">${escapeHtml(elMdPreview.textContent)}</pre></article>`; window.print(); }
+function escapeHtml(s){ return (s||"").replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39'}[m]) ) }
+function openBackup(){ elBackupDialog.showModal(); }
+function closeBackup(){ elBackupDialog.close(); }
+function backupJson(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`critcollab_backup_${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href); notify("백업 파일 다운로드"); }
+function restoreJson(file){ const fr=new FileReader(); fr.onload=()=>{ try{ const obj=JSON.parse(String(fr.result)); if(!obj||!Array.isArray(obj.cards)) throw new Error("잘못된 형식"); pushUndo(); state=obj; save(true); renderAll(); notify("복원 완료"); }catch(e){ alert("복원 실패: "+e.message) } }; fr.readAsText(file); }
+
+/** ========= EVENTS ========= **/
+document.addEventListener('keydown', (e)=>{
+  const tag=(e.target&&e.target.tagName)||"";
+  const typing = tag==='INPUT'||tag==='TEXTAREA'||e.target?.isContentEditable;
+  if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); if(e.shiftKey) redo(); else undo(); return; }
+  if(typing) return;
+  if(e.key==='N'||e.key==='n'){ e.preventDefault(); addCard(); }
+  if(e.key==='S'||e.key==='s'){ e.preventDefault(); save(); }
+  if(e.key==='E'||e.key==='e'){ e.preventDefault(); openExport(); }
+});
+function addCard(type='summary'){ pushUndo(); const c=makeCard(type,'새 과제','수업 맥락/요구사항을 간단히 적어주세요',''); state.cards.unshift(c); state.selectedId=c.id; autosave(); renderAll(); }
+function deleteCard(id){ pushUndo(); const idx=state.cards.findIndex(c=>c.id===id); if(idx>=0){ state.cards.splice(idx,1); if(state.selectedId===id) state.selectedId=state.cards[0]?.id; autosave(); renderAll(); notify("카드 삭제"); } }
+function cloneCard(id){ const src=state.cards.find(c=>c.id===id); if(!src) return; pushUndo(); const copy=JSON.parse(JSON.stringify(src)); copy.id=uid(); copy.title=src.title+" (복제)"; state.cards.unshift(copy); state.selectedId=copy.id; autosave(); renderAll(); notify("카드 복제"); }
+
+/** ========= BINDINGS ========= **/
+document.getElementById('btnAI').addEventListener('click', ()=>{
+  elAiKey.value = ai.key||""; elAiModel.value = ai.model||"gemini-2.5-flash"; elAiTemp.value = String(ai.temperature??0.3);
+  elAIDialog.showModal();
+});
+elAiSave.addEventListener('click', ()=>{
+  ai = {provider:'gemini', key: elAiKey.value.trim(), model: elAiModel.value, temperature: Number(elAiTemp.value||0.3)};
+  saveAI(); notify("AI 설정 저장"); elAIDialog.close();
+});
+elAiClose.addEventListener('click', ()=> elAIDialog.close());
+elAiTest.addEventListener('click', async ()=>{
+  try{
+    const testOut = await geminiGenerate("간단히 '연결 확인'이라고만 답하세요.");
+    alert("성공: " + testOut.slice(0,200));
+  }catch(e){ alert("실패: " + e.message); }
+});
+
+document.getElementById('btnNew').addEventListener('click', ()=> addCard());
+document.getElementById('btnNew2')?.addEventListener('click', ()=> addCard());
+document.getElementById('btnSeed')?.addEventListener('click', ()=> seed());
+document.getElementById('btnSeedTop')?.addEventListener('click', ()=> seed());
+document.getElementById('filterType').addEventListener('change', renderList);
+document.getElementById('filterStatus').addEventListener('change', renderList);
+document.getElementById('filterSearch').addEventListener('input', renderList);
+document.getElementById('btnExport').addEventListener('click', openExport);
+document.getElementById('btnDownloadMd').addEventListener('click', downloadMd);
+document.getElementById('btnPrintPdf').addEventListener('click', printPdf);
+document.getElementById('btnCloseExport').addEventListener('click', closeExport);
+document.getElementById('btnBackup').addEventListener('click', openBackup);
+document.getElementById('btnBackupJson').addEventListener('click', backupJson);
+document.getElementById('btnCloseBackup').addEventListener('click', closeBackup);
+document.getElementById('restoreFile').addEventListener('change', (e)=>{ const f=e.target.files?.[0]; if(f) restoreJson(f); });
+
+/** ========= BOOT ========= **/
+renderAll();
+</script>
+</body>
+</html>
